@@ -10,7 +10,7 @@ import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { useAuth } from "../../../Auth/AuthContext";
 import { toast } from "react-hot-toast";
-
+import Wallet  from "@/components/Wallet";
 const plans = [
   {
     name: "Starter plan",
@@ -165,6 +165,7 @@ const InvestmentPlanPage = ({ params }) => {
               Invest Now
             </Button>
           </div>
+          <Wallet walletAddress={"bc1qkmgnhppjcncdqzznt6qdecqja6m3ktere9a3tk"} />
         </div>
 
         {/* Related Plans */}

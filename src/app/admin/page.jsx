@@ -10,6 +10,11 @@ import {
   FiPlus,
   FiEdit,
   FiTrash2,
+  FiMenu,
+  FiDollarSign,
+  FiList,
+  FiSettings,
+  FiX,
 } from "react-icons/fi";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,17 +36,24 @@ import {
   CartesianGrid,
   ResponsiveContainer,
 } from "recharts";
+import Sidebar from "./Sidebar";
 
 export default function Dashboard() {
   const [activeTab, setActiveTab] = useState("home");
   const [stats, setStats] = useState({});
   const [usersList, setUsersList] = useState([]);
+  const [message, seyMessages]= useState([])
   const [payouts, setPayouts] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [filtered, setFiltered] = useState([]);
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
+const [contacts, setContacts] = useState([]);
+  const [contactSearch, setContactSearch] = useState("");
+  const [contactFilter, setContactFilter] = useState("all"); // e.g. read/unread/all
+  const [filteredContacts, setFilteredContacts] = useState([]);
+  const [isOpen, setIsOpen] = useState(false)
   const [saving, setSaving] = useState(false);
 
   const router = useRouter();
@@ -83,11 +95,14 @@ export default function Dashboard() {
       }
       const data = await res.json();
       if (data.success) {
-        const { user, stats, users, payouts } = data.data;
+        const { user, stats, users, payouts, contact_messages } = data.data;
+        console.log(data.data)
         setUser(user);
         setStats(stats || {});
         setUsersList(users || []);
         setPayouts(payouts || []);
+      setContacts(contact_messages || []);
+
       } else {
         toast.error(data.message || "Failed to load dashboard");
         logout();
@@ -106,6 +121,28 @@ export default function Dashboard() {
   useEffect(() => {
     fetchDashboard();
   }, [dbUrl]);
+useEffect(() => {
+  if (!Array.isArray(contacts)) return;
+
+  let result = [...contacts];
+
+  if (contactFilter !== "all") {
+    result = result.filter((msg) => msg.status === contactFilter);
+  }
+
+  if (contactSearch.trim() !== "") {
+    const q = contactSearch.toLowerCase();
+    result = result.filter(
+      (msg) =>
+        msg.full_name?.toLowerCase().includes(q) ||
+        msg.email?.toLowerCase().includes(q) ||
+        msg.subject?.toLowerCase().includes(q) ||
+        msg.message?.toLowerCase().includes(q)
+    );
+  }
+
+  setFilteredContacts(result);
+}, [contacts, contactFilter, contactSearch]);
 
   // ================= TRANSACTIONS SECTION =================
   const fetchTransactions = async () => {
@@ -129,93 +166,124 @@ export default function Dashboard() {
     }
   };
 
-const [currentPage, setCurrentPage] = useState(1);
-const itemsPerPage = 8;
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
 
-const totalPages = Math.ceil(filtered.length / itemsPerPage);
-const paginated = filtered.slice(
-  (currentPage - 1) * itemsPerPage,
-  currentPage * itemsPerPage
-);
+  const totalPages = Math.ceil(filtered.length / itemsPerPage);
+  const paginated = filtered.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
 
+  const updateStatus = async (id, newStatus) => {
+    try {
+      setLoading(true);
+      const res = await fetch(`${dbUrl}/admin/update_transaction.php`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status: newStatus }),
+      });
+      const result = await res.json();
+      if (result.success) {
+        toast.success(result.message);
 
-
- const updateStatus = async (id, newStatus) => {
-   try {
-     setLoading(true);
-     const res = await fetch(`${dbUrl}/admin/update_transaction.php`, {
-       method: "POST",
-       credentials: "include",
-       headers: { "Content-Type": "application/json" },
-       body: JSON.stringify({ id, status: newStatus }),
-     });
-     const result = await res.json();
-     if (result.success) {
-       toast.success(result.message);
-
-       // ✅ this updates the local transactions array properly
-       setTransactions((prev) =>
-         prev.map((tx) =>
-           tx.id === id ? { ...tx, status: result.updated_status } : tx
-         )
-       );
-
-       // ✅ re-fetches the dashboard (refreshes stats and users)
-       fetchDashboard();
-     } else {
-       toast.error(result.message);
-     }
-   } catch (err) {
-     toast.error("Error updating transaction");
-   } finally {
-     setLoading(false);
-   }
- };
-
-
-async function updateTransaction(userId, newBalance) {
-  try {
-    setLoading(true);
-    const res = await fetch(`${dbUrl}/admin/update_transaction.php`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        user_id: userId,
-        balance: newBalance,
-        manual: true,
-      }),
-    });
-
-    const data = await res.json();
-    if (data.success) {
-      toast.success(`Balance updated: $${data.new_balance}`);
-      fetchTransactions();
-    } else {
-      toast.error(data.message || "Failed to update balance");
+        // ✅ this updates the local transactions array properly
+        setTransactions((prev) =>
+          prev.map((tx) =>
+            tx.id === id ? { ...tx, status: result.updated_status } : tx
+          )
+        );
+        fetchTransactions();
+        fetchDashboard();
+      } else {
+        toast.error(result.message);
+      }
+    } catch (err) {
+      toast.error("Error updating transaction");
+    } finally {
+      setLoading(false);
     }
-  } catch (err) {
-    toast.error("Server error while updating balance");
-  } finally {
-    setLoading(false);
-  }
-}
+  };
+  const updateTransaction = async (
+    user_id,
+    newBalance,
+    transaction_id,
+    status,
+    manual
+  ) => {
+    try {
+      setLoading(true);
 
+      // Build the request body dynamically
+      const body = {
+        id: transaction_id,
+        status,
+        user_id,
+      };
 
-useEffect(() => {
-  let filteredData = [...transactions];
-  if (statusFilter !== "all") {
-    filteredData = filteredData.filter((tx) => tx.status === statusFilter);
-  }
-  if (searchQuery.trim() !== "") {
-    filteredData = filteredData.filter(
-      (tx) =>
-        tx.user_id.toString().includes(searchQuery) ||
-        (tx.email && tx.email.toLowerCase().includes(searchQuery.toLowerCase()))
-    );
-  }
-  setFiltered(filteredData);
-}, [transactions, statusFilter, searchQuery]);
+      // If it's a manual update, mark it and send "add_balance" instead of overriding
+      if (manual === true) {
+        body.manual = true;
+        body.add_balance = newBalance; // means: add to balance
+      } else {
+        body.new_balance = newBalance; // means: override
+      }
+
+      // Only include manual if true
+      if (manual === true) {
+        body.manual = true;
+      }
+
+      const res = await fetch(`${dbUrl}/admin/update_transaction.php`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+      const result = await res.json();
+
+      if (result.success) {
+        toast.success(result.message || "Balance updated successfully");
+
+        // ✅ Update UI immediately
+        setFiltered((prev) =>
+          prev.map((item) =>
+            item.id === transaction_id
+              ? { ...item, balance: newBalance, transaction_status: status }
+              : item
+          )
+        );
+
+        await fetchDashboard?.();
+        await fetchTransactions?.();
+      } else {
+        toast.error(result.message || "Failed to update balance");
+      }
+    } catch (error) {
+      console.error("Error updating balance:", error);
+      toast.error("Server error updating balance");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    let filteredData = [...transactions];
+    if (statusFilter !== "all") {
+      filteredData = filteredData.filter((tx) => tx.status === statusFilter);
+    }
+    if (searchQuery.trim() !== "") {
+      filteredData = filteredData.filter(
+        (tx) =>
+          tx.user_id.toString().includes(searchQuery) ||
+          (tx.email &&
+            tx.email.toLowerCase().includes(searchQuery.toLowerCase()))
+      );
+    }
+    setFiltered(filteredData);
+  }, [transactions, statusFilter, searchQuery]);
 
   // ================= PAYOUTS CRUD =================
   const handleAdd = async () => {
@@ -317,6 +385,43 @@ useEffect(() => {
       router.push("/login");
     }
   };
+const markAsRead = async (id) => {
+  try {
+    const res = await fetch(`${dbUrl}/admin/mark_contact_read.php`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ id }),
+    });
+    const data = await res.json();
+    if (data.success) {
+      toast.success("Marked as read");
+      setContacts((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, status: "read" } : c))
+      );
+    } else toast.error(data.message);
+  } catch (err) {
+    toast.error("Error updating contact");
+  }
+};
+
+const deleteContact = async (id) => {
+  if (!confirm("Delete this message?")) return;
+  try {
+    const res = await fetch(`${dbUrl}/admin/delete_contact.php?id=${id}`, {
+      method: "POST",
+      credentials: "include",
+      body: JSON.stringify({ id }),
+    });
+    const data = await res.json();
+    if (data.success) {
+      toast.success("Message deleted");
+      setContacts((prev) => prev.filter((c) => c.id !== id));
+    } else toast.error(data.message);
+  } catch (err) {
+    toast.error("Error deleting contact");
+  }
+};
 
   if (loading)
     return (
@@ -327,8 +432,29 @@ useEffect(() => {
 
   return (
     <div className="flex h-screen bg-gray-100">
-      {/* Sidebar */}
-      <aside className="w-64 bg-white shadow-md flex flex-col justify-between">
+
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="fixed top-4 left-4 z-40 p-2 rounded-lg bg-white shadow md:hidden"
+      >
+        {isOpen ? <FiX className="h-6 w-6" /> : <FiMenu className="h-6 w-6" />}
+      </button>
+
+      <div
+        className={`fixed inset-0 bg-black bg-opacity-50 z-30 transition-opacity duration-300 ${
+          isOpen ? "opacity-100 md:hidden" : "opacity-0 pointer-events-none"
+        }`}
+        onClick={() => setIsOpen(false)}
+      ></div>
+      <aside
+        className={`
+        fixed inset-y-0 left-0 z-40 
+        w-64 bg-white shadow-xl flex flex-col justify-between 
+        transform transition-transform duration-300 ease-in-out
+        ${isOpen ? "translate-x-0" : "-translate-x-full"}
+        md:relative md:translate-x-0 md:shadow-md md:z-auto
+    `}
+      >
         <div>
           <div className="p-6 border-b">
             <h2 className="text-xl font-semibold text-gray-800">Admin Panel</h2>
@@ -337,25 +463,29 @@ useEffect(() => {
           <nav className="flex flex-col p-4 space-y-3">
             {[
               ["home", "Home", FiHome],
-              ["analytics", "Analytics", FiBarChart2],
+              ["contacts", "contacts", FiBarChart2],
               ["users", "Users", FiUser],
-              ["payouts", "Payouts", FiBarChart2],
-              ["transactions", "Transactions", FiBarChart2],
-              ["profile", "Profile", FiUser],
+              ["payouts", "Payouts", FiDollarSign], // Changed one Icon for diversity
+              ["transactions", "Transactions", FiList], // Changed one Icon for diversity
+              ["profile", "Profile", FiSettings], // Changed one Icon for diversity
             ].map(([tab, label, Icon]) => (
               <button
                 key={tab}
                 onClick={() => {
                   setActiveTab(tab);
                   if (tab === "transactions") fetchTransactions();
+                  // Close sidebar after selection on mobile
+                  setIsOpen(false);
                 }}
-                className={`flex items-center p-3 rounded-lg transition ${
-                  activeTab === tab
-                    ? "bg-blue-600 text-white"
-                    : "text-gray-700 hover:bg-gray-200"
-                }`}
+                className={`flex items-center p-3 rounded-lg transition-colors duration-200 
+                        ${
+                          activeTab === tab
+                            ? "bg-blue-600 text-white shadow-lg"
+                            : "text-gray-700 hover:bg-gray-100"
+                        }
+                    `}
               >
-                <Icon className="mr-3" /> {label}
+                <Icon className="mr-3 h-5 w-5" /> {label}
               </button>
             ))}
           </nav>
@@ -364,13 +494,12 @@ useEffect(() => {
         <div className="p-4 border-t">
           <Button
             onClick={handleLogout}
-            className="w-full flex items-center justify-center gap-2 bg-red-500 hover:bg-red-600 text-white"
+            className="w-full flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white py-2"
           >
-            <FiLogOut /> Logout
+            <FiLogOut className="h-5 w-5" /> Logout
           </Button>
         </div>
       </aside>
-
       {/* Main Content */}
       <main className="flex-1 p-8 overflow-y-auto">
         {activeTab === "home" && (
@@ -494,167 +623,203 @@ useEffect(() => {
             </div>
           </div>
         )}
-        {/* Table with scroll */}
-        <div className="overflow-x-auto bg-white rounded-lg shadow">
-          <table className="w-full min-w-[900px] border-collapse border border-gray-300 text-sm">
-            <thead className="bg-gray-100 text-gray-700">
-              <tr>
-                <th className="border p-3">ID</th>
-                <th className="border p-3">User Email</th>
-                <th className="border p-3">Plan</th>
-                <th className="border p-3">Transaction Type</th>
-                <th className="border p-3">Target Address</th>
-                <th className="border p-3">Date</th>
-                <th className="border p-3">Amount</th>
-                <th className="border p-3">Transaction Status</th>
-                <th className="border p-3">Withdrawal Status</th>
-                <th className="border p-3">Change Status</th>
-                <th className="border p-3">Update Balance</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paginated.length === 0 ? (
-                <tr>
-                  <td colSpan="11" className="text-center py-4 text-gray-500">
-                    No transactions found
-                  </td>
-                </tr>
-              ) : (
-                paginated.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-gray-50">
-                    <td className="border p-3">{tx.id}</td>
-                    <td className="border p-3">{tx.email}</td>
-                    <td className="border p-3">{tx.plan_name || "—"}</td>
-                    <td className="border p-3 capitalize">
-                      {tx.transaction_type}
-                    </td>
-                    <td className="border p-3 break-words max-w-[200px]">
-                      {tx.target_address || "—"}
-                    </td>
-                    <td className="border p-3 whitespace-nowrap">
-                      {new Date(tx.created_at).toLocaleString("en-GB", {
-                        year: "numeric",
-                        month: "short",
-                        day: "2-digit",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </td>
-                    <td className="border p-3 font-semibold text-green-700">
-                      ₦{tx.amount}
-                    </td>
-
-                    {/* Transaction Status */}
-                    <td
-                      className={`border p-3 capitalize font-medium ${
-                        tx.transaction_status === "approved"
-                          ? "text-green-600"
-                          : tx.transaction_status === "failed"
-                          ? "text-red-600"
-                          : "text-yellow-600"
-                      }`}
-                    >
-                      {tx.transaction_status}
-                    </td>
-
-                    {/* Withdrawal Status */}
-                    <td
-                      className={`border p-3 capitalize font-medium ${
-                        tx.withdrawal_status === "completed"
-                          ? "text-green-600"
-                          : tx.withdrawal_status === "failed"
-                          ? "text-red-600"
-                          : "text-yellow-600"
-                      }`}
-                    >
-                      {tx.withdrawal_status || "—"}
-                    </td>
-
-                    {/* Change Status */}
-                    <td className="border p-3">
-                      <select
-                        value={tx.transaction_status}
-                        onChange={(e) => updateStatus(tx.id, e.target.value)}
-                        disabled={loading}
-                        className="border p-1 rounded"
-                      >
-                        <option value="pending">Pending</option>
-                        <option value="approved">Approved</option>
-                        <option value="failed">Failed</option>
-                      </select>
-                    </td>
-
-                    {/* Update Balance */}
-                    <td className="border p-3">
-                      <div className="flex flex-col sm:flex-row items-center gap-2">
-                        <input
-                          type="number"
-                          placeholder="New balance"
-                          className="border rounded p-1 w-28 text-center"
-                          value={tx.newBalance ?? ""}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setFiltered((prev) =>
-                              prev.map((item) =>
-                                item.id === tx.id
-                                  ? { ...item, newBalance: val }
-                                  : item
-                              )
-                            );
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              const val = parseFloat(tx.newBalance);
-                              if (!isNaN(val))
-                                updateTransaction(tx.user_id, val);
-                            }
-                          }}
-                        />
-                        <Button
-                          size="sm"
-                          disabled={!tx.newBalance || loading}
-                          className="bg-green-600 text-white hover:bg-green-700"
-                          onClick={() => {
-                            const val = parseFloat(tx.newBalance);
-                            if (!isNaN(val)) updateTransaction(tx.user_id, val);
-                          }}
-                        >
-                          Save
-                        </Button>
-                      </div>
-                    </td>
+        {activeTab === "transactions" && (
+          <div>
+            <div className="overflow-x-auto bg-white rounded-lg shadow">
+              <table className="w-full min-w-[900px] border-collapse border border-gray-300 text-sm">
+                <thead className="bg-gray-100 text-gray-700">
+                  <tr>
+                    <th className="border p-3">ID</th>
+                    <th className="border p-3">User Email</th>
+                    <th className="border p-3">Plan</th>
+                    <th className="border p-3">Transaction Type</th>
+                    <th className="border p-3">Target Address</th>
+                    <th className="border p-3">Date</th>
+                    <th className="border p-3">Amount</th>
+                    <th className="border p-3">Transaction Status</th>
+                    <th className="border p-3">is Paid</th>
+                    <th className="border p-3">Withdrawal Status</th>
+                    <th className="border p-3">Change Status</th>
+                    <th className="border p-3">Update Balance</th>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                </thead>
+                <tbody>
+                  {paginated.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan="12"
+                        className="text-center py-4 text-gray-500"
+                      >
+                        No transactions found
+                      </td>
+                    </tr>
+                  ) : (
+                    paginated.map((tx) => {
+                      const isPaid = Number(tx.paid) === 1;
 
-        {/* Pagination Controls */}
-        <div className="flex justify-between items-center mt-6 px-2">
-          <p className="text-sm text-gray-600">
-            Page {currentPage} of {totalPages}
-          </p>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-              disabled={currentPage === 1}
-              className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
-            >
-              Previous
-            </button>
-            <button
-              onClick={() =>
-                setCurrentPage((prev) => Math.min(prev + 1, totalPages))
-              }
-              disabled={currentPage === totalPages}
-              className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
-            >
-              Next
-            </button>
+                      return (
+                        <tr key={tx.id} className="hover:bg-gray-50">
+                          <td className="border p-3">{tx.id}</td>
+                          <td className="border p-3">{tx.email}</td>
+                          <td className="border p-3">{tx.plan_name || "—"}</td>
+                          <td className="border p-3 capitalize">
+                            {tx.transaction_type}
+                          </td>
+                          <td className="border p-3 break-words max-w-[200px]">
+                            {tx.target_address || "—"}
+                          </td>
+                          <td className="border p-3 whitespace-nowrap">
+                            {new Date(tx.created_at).toLocaleString("en-GB", {
+                              year: "numeric",
+                              month: "short",
+                              day: "2-digit",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </td>
+                          <td className="border p-3 font-semibold text-green-700">
+                            ₦{tx.amount}
+                          </td>
+
+                          {/* Transaction Status */}
+                          <td
+                            className={`border p-3 capitalize font-medium ${
+                              tx.transaction_status === "approved"
+                                ? "text-green-600"
+                                : tx.transaction_status === "failed"
+                                ? "text-red-600"
+                                : "text-yellow-600"
+                            }`}
+                          >
+                            {tx.transaction_status}
+                          </td>
+
+                          {/* Paid Status */}
+                          <td
+                            className={`border p-3 capitalize font-medium ${
+                              isPaid ? "text-green-600" : "text-red-600"
+                            }`}
+                          >
+                            {isPaid ? "Paid" : "Not Paid"}
+                          </td>
+
+                          {/* Withdrawal Status */}
+                          <td
+                            className={`border p-3 capitalize font-medium ${
+                              tx.withdrawal_status === "completed"
+                                ? "text-green-600"
+                                : tx.withdrawal_status === "failed"
+                                ? "text-red-600"
+                                : "text-yellow-600"
+                            }`}
+                          >
+                            {tx.withdrawal_status || "—"}
+                          </td>
+
+                          {/* Change Status */}
+                          <td className="border p-3">
+                            <select
+                              value={tx.transaction_status}
+                              onChange={(e) =>
+                                updateStatus(tx.id, e.target.value)
+                              }
+                              disabled={loading}
+                              className="border p-1 rounded"
+                            >
+                              <option value="pending">Pending</option>
+                              <option value="approved">Approved</option>
+                              <option value="failed">Failed</option>
+                            </select>
+                          </td>
+
+                          {/* Update Balance */}
+                          <td className="border p-3">
+                            <div className="flex flex-col sm:flex-row items-center gap-2">
+                              <input
+                                type="number"
+                                placeholder="New balance"
+                                className="border rounded p-1 w-28 text-center"
+                                value={tx.newBalance ?? ""}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setFiltered((prev) =>
+                                    prev.map((item) =>
+                                      item.id === tx.id
+                                        ? { ...item, newBalance: val }
+                                        : item
+                                    )
+                                  );
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    const val = parseFloat(tx.newBalance);
+                                    if (!isNaN(val)) {
+                                      updateTransaction(
+                                        tx.user_id,
+                                        val,
+                                        tx.id,
+                                        tx.transaction_status || "pending"
+                                      );
+                                    }
+                                  }
+                                }}
+                              />
+                              <Button
+                                size="sm"
+                                disabled={!tx.newBalance || loading}
+                                className="bg-green-600 text-white hover:bg-green-700"
+                                onClick={() => {
+                                  const val = parseFloat(tx.newBalance);
+                                  if (!isNaN(val)) {
+                                    updateTransaction(
+                                      tx.user_id,
+                                      val,
+                                      tx.id,
+                                      tx.transaction_status || "pending",
+                                      true
+                                    );
+                                  }
+                                }}
+                              >
+                                Save
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex justify-between items-center mt-6 px-2">
+              <p className="text-sm text-gray-600">
+                Page {currentPage} of {totalPages}
+              </p>
+              <div className="flex gap-2">
+                <button
+                  onClick={() =>
+                    setCurrentPage((prev) => Math.max(prev - 1, 1))
+                  }
+                  disabled={currentPage === 1}
+                  className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
+                >
+                  Previous
+                </button>
+                <button
+                  onClick={() =>
+                    setCurrentPage((prev) => Math.min(prev + 1, totalPages))
+                  }
+                  disabled={currentPage === totalPages}
+                  className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-
+        )}
         {activeTab === "users" && (
           <div>
             <h2 className="text-2xl font-bold mb-4">All Users</h2>
@@ -860,6 +1025,106 @@ useEffect(() => {
             <p>
               <strong>Joined:</strong> {user?.created_at}
             </p>
+          </div>
+        )}
+        {/* CONTACT MESSAGES */}
+        {activeTab === "contacts" && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <h2 className="text-2xl font-bold text-gray-800">
+                Contact Messages
+              </h2>
+
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <input
+                  type="search"
+                  placeholder="Search name, email, subject or message..."
+                  value={contactSearch}
+                  onChange={(e) => setContactSearch(e.target.value)}
+                  className="flex-1 sm:w-80 px-3 py-2 rounded border focus:ring-2 focus:ring-blue-400"
+                />
+                <select
+                  value={contactFilter}
+                  onChange={(e) => setContactFilter(e.target.value)}
+                  className="px-3 py-2 border rounded bg-white"
+                >
+                  <option value="all">All</option>
+                  <option value="unread">Unread</option>
+                  <option value="read">Read</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto bg-white rounded-lg shadow">
+              <table className="w-full border-collapse border border-gray-300 text-sm">
+                <thead className="bg-gray-100 text-gray-700">
+                  <tr>
+                    <th className="border p-3">#</th>
+                    <th className="border p-3">Name</th>
+                    <th className="border p-3">Email</th>
+                    <th className="border p-3">Subject</th>
+                    <th className="border p-3">Message</th>
+                    <th className="border p-3">Status</th>
+                    <th className="border p-3">Date</th>
+                    <th className="border p-3">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredContacts.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan="8"
+                        className="text-center py-6 text-gray-500"
+                      >
+                        No contact messages found.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredContacts.map((msg, i) => (
+                      <tr key={msg.id} className="hover:bg-gray-50">
+                        <td className="border p-3">{i + 1}</td>
+                        <td className="border p-3 font-medium text-gray-700">
+                          {msg.name}
+                        </td>
+                        <td className="border p-3">{msg.email}</td>
+                        <td className="border p-3">{msg.subject}</td>
+                        <td className="border p-3 max-w-[250px] truncate">
+                          {msg.message}
+                        </td>
+                        <td
+                          className={`border p-3 capitalize font-semibold ${
+                            msg.status === "read"
+                              ? "text-green-600"
+                              : "text-yellow-600"
+                          }`}
+                        >
+                          {msg.status}
+                        </td>
+                        <td className="border p-3 whitespace-nowrap">
+                          {new Date(msg.created_at).toLocaleString()}
+                        </td>
+                        <td className="border p-3 flex gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => markAsRead(msg.id)}
+                          >
+                            Mark Read
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => deleteContact(msg.id)}
+                          >
+                            Delete
+                          </Button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </main>

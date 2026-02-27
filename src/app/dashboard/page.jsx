@@ -54,6 +54,7 @@ const Dashboard = () => {
           router.push("/login");
         }
       } catch (err) {
+        toast.error(err)
         console.error("Dashboard fetch failed:", err);
       }
     };
@@ -63,10 +64,11 @@ const Dashboard = () => {
 
   const loadtransactions = async () => {
     if (!user?.id) return;
-    try {
+    try {  
       const res = await fetch(
-        `${dbUrl}/get_transactions.php?user_id=${user.id}`
-      );
+        `${dbUrl}/get_transactions.php?user_id=${user.id}`, {
+          credentials: "include",
+        });
       const data = await res.json();
 
       if (data.success) {
@@ -146,6 +148,9 @@ const Dashboard = () => {
       toast.error("Error submitting withdrawal");
     }
   };
+if (!user) {
+  return <div className="text-center py-20">Loading dashboard...</div>;
+}
 
   return (
     <>

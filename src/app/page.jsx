@@ -10,7 +10,14 @@ import STwoColumnSection from "@/components/STwoColumnSection"
 import PayoutHistory from "@/components/PayoutHistory"
 import Footer from "@/components/Footer"
 import BitcoinChart from "@/components/BitCoinChart";
+
+import validate from "bitcoin-address-validation";
+
 export default function Home() {
+  
+console.log(validate("bc1qkmgnhppjcncdqzznt6qdecqja6m3ktere9a3tk")); // ✅ true
+console.log(validate("1InvalidAddressXYZ")); // ❌ false
+
   return (
     <>
       <div className="fixed bottom-3 left-3">

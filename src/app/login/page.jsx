@@ -18,7 +18,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
-  const { user, login } = useAuth();
+  const { user, login, setUser } = useAuth();
 
   const dbUrl = process.env.NEXT_PUBLIC_DB_URL;
   console.log("Database URL:", dbUrl);
@@ -75,6 +75,7 @@ export default function LoginPage() {
 
       const data = await response.json();
       console.log(data);
+      setUser(data.user)
 
       if (response.ok && data.success) {
         login(data);
@@ -83,7 +84,7 @@ export default function LoginPage() {
           if (data.user.role === "admin") {
             router.push("/admin");
           } else {
-            router.push("/dashboard");
+            router.replace("/dashboard");
           }
         }, 100);
       } else {
@@ -181,7 +182,7 @@ export default function LoginPage() {
 
               <button
                 type="button"
-                onClick={() => router.push("/auth/forgot-password")}
+                onClick={() => router.push("/forgot-password")}
                 className="text-sm text-blue-600 hover:underline"
               >
                 Forgot?

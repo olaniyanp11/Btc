@@ -47,11 +47,11 @@ export default function RegisterPage() {
      if (response.ok && data.success) {
        // ✅ Show success popup
        console.log("User created:", data.user);
-       toast.success("User created successfully Redirecting...")
+       toast.success( data.message +" Redirecting...")
        router.push('/login')
       } else {
        // ❌ Show error popup
-       console.error("Error:", data.message);
+       console.log("Error:", data.message);
        toast.error(data.message)
      }
    } catch (err) {

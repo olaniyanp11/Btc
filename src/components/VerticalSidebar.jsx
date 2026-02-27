@@ -1,15 +1,26 @@
 "use client";
-
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { FiHome, FiLogOut, FiList, FiCreditCard, FiUser } from "react-icons/fi";
+import {
+  FiHome,
+  FiLogOut,
+  FiList,
+  FiCreditCard,
+  FiUser,
+  FiMenu,
+  FiX,
+} from "react-icons/fi";
 import toast from "react-hot-toast";
+import { useRouter } from "next/navigation";
 
 const VerticalSidebar = ({ user }) => {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [transactions, setTransactions] = useState([]);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const router = useRouter();
 
   const dbUrl = process.env.NEXT_PUBLIC_DB_URL;
+
   const tabs = [
     { id: "dashboard", label: "Dashboard", icon: <FiHome /> },
     { id: "transactions", label: "Transactions History", icon: <FiList /> },
@@ -19,9 +30,9 @@ const VerticalSidebar = ({ user }) => {
   ];
 
   const buttonClass = (tabId) =>
-    `flex items-center gap-2 px-4 py-3 rounded-md font-semibold hover:border-accent hover:border cursor-pointer ${
+    `flex items-center gap-2 px-4 py-3 rounded-md font-semibold hover:bg-gray-100 transition cursor-pointer ${
       activeTab === tabId
-        ? "border border-accent text-gray-700"
+        ? "bg-accent/10 border-l-4 border-accent text-accent"
         : "text-gray-700"
     }`;
 
@@ -44,44 +55,65 @@ const VerticalSidebar = ({ user }) => {
     }
   };
 
-const loadtransactions = async () => {
-  if (!user?.id) return;
-  try {
-    const res = await fetch(`${dbUrl}/get_transactions.php?user_id=${user.id}`);
-    const data = await res.json();
-
-    if (data.success) {
-      setTransactions(data.transactions);
-    } else {
-      toast.error(data.message || "Failed to load transactions");
+  const loadTransactions = async () => {
+    if (!user?.id) return;
+    try {
+      const res = await fetch(
+        `${dbUrl}/get_transactions.php?user_id=${user.id}`,
+        {
+          credentials: "include",
+        }
+      );
+      const data = await res.json();
+      if (data.success) {
+        setTransactions(data.transactions);
+      } else {
+        toast.error(data.message || "Failed to load transactions");
+      }
+    } catch (error) {
+      console.error(error);
+      toast.error("Error fetching transactions");
     }
-  } catch (error) {
-    console.error(error);
-    toast.error("Error fetching transactions");
-  }
-};
+  };
 
- useEffect(() => {
-   if (user?.id) {
-     loadtransactions();
-   }
- }, [user?.id]);
+  useEffect(() => {
+    if (user?.id) loadTransactions();
+  }, [user?.id]);
 
   return (
-    <div className="flex min-h-screen bg-gray-50">
+    <div className="flex flex-col md:flex-row min-h-screen bg-gray-50">
+      {/* Mobile Top Bar */}
+      <div className="flex justify-between items-center px-4 py-3 bg-white shadow-md md:hidden">
+        <h1 className="font-bold text-lg">{user?.username || "User"}</h1>
+        <button
+          onClick={() => setSidebarOpen(!sidebarOpen)}
+          className="text-2xl"
+        >
+          {sidebarOpen ? <FiX /> : <FiMenu />}
+        </button>
+      </div>
+
       {/* Sidebar */}
-      <div className="w-60 bg-gray-50 shadow-lg flex flex-col">
+      <div
+        className={`fixed md:static top-0 left-0 z-50 bg-white shadow-lg h-full md:h-auto w-64 transform transition-transform duration-300 ease-in-out ${
+          sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+        }`}
+      >
         <div className="p-6 border-b border-gray-200 text-center">
           <div className="text-xl font-bold">{user?.username || "User"}</div>
         </div>
-        <div className="flex-1 flex flex-col">
+        <div className="flex flex-col gap-1 p-3">
           {tabs.map((tab) => (
             <div
               key={tab.id}
               className={buttonClass(tab.id)}
-              onClick={() =>
-                tab.id === "logout" ? handleLogout() : setActiveTab(tab.id)
-              }
+              onClick={() => {
+                if (tab.id === "logout") handleLogout();
+                else {
+                  setActiveTab(tab.id);
+                  setSidebarOpen(false);
+                }
+              }}
             >
               {tab.icon}
               {tab.label}
@@ -90,104 +122,92 @@ const loadtransactions = async () => {
         </div>
       </div>
 
-      {/* Content */}
-      <div className="flex-1 p-6">
+      {/* Main Content */}
+      <div className="flex-1 p-5 md:p-8 mt-14 md:mt-0">
         {activeTab === "dashboard" && (
           <div>
             <h2 className="text-2xl font-semibold mb-4">Dashboard</h2>
-            <p>
-              Welcome back, {user?.username}! From your account dashboard you
-              can view your recent Transactions History, manage your . ., and
-              edit your password and account details.
+            <p className="text-gray-600 leading-relaxed">
+              Welcome back,{" "}
+              <span className="font-medium">{user?.username}</span>! From your
+              account dashboard, you can view your transaction history, manage
+              your addresses, and edit your account details.
             </p>
           </div>
         )}
+
         {activeTab === "transactions" && (
-          <div>
+          <div className="w-full">
             <h2 className="text-2xl font-semibold mb-4">
               Transactions History
             </h2>
-
-            <Button
-              onClick={async () => {
-                try {
-                  const res = await fetch(
-                    `${dbUrl}/get_transactions.php?user_id=${user?.id}`
-                  );
-                  const data = await res.json();
-
-                  if (data.success) {
-                    setTransactions(data.transactions);
-                    toast.success("Transactions loaded");
-                  } else {
-                    toast.error(data.message || "Failed to load transactions");
-                  }
-                } catch (error) {
-                  console.error(error);
-                  toast.error("Error fetching transactions");
-                }
-              }}
-              className="mb-4"
-            >
-              Load Transactions
+            <Button onClick={loadTransactions} className="mb-4">
+              Reload Transactions
             </Button>
 
             {transactions.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="min-w-full border border-gray-200 text-sm">
-                  <thead className="bg-gray-100">
+                <table className="w-full border border-gray-200 text-sm">
+                  <thead className="bg-gray-100 text-gray-800">
                     <tr>
                       <th className="p-2 border">ID</th>
                       <th className="p-2 border">Amount</th>
-                      <th className="p-2 border">plan_name</th>
+                      <th className="p-2 border">Plan</th>
                       <th className="p-2 border">Status</th>
                       <th className="p-2 border">Date</th>
+                      <th className="p-2 border hidden sm:table-cell">
+                        Wallet Address
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {transactions.map((tx) => {
-                      const isWithdrawal = tx.transaction_type === "withdrawal";
+                      const isWithdrawal =
+                        tx.transaction_type?.toLowerCase() === "withdrawal";
+                      const statusValue = isWithdrawal
+                        ? tx.withdrawal_status || "N/A"
+                        : tx.transaction_status || "N/A";
                       const statusColor =
-                        tx.status === "approved"
+                        statusValue.toLowerCase() === "approved"
                           ? "text-green-600"
-                          : tx.status === "pending"
+                          : statusValue.toLowerCase() === "pending"
                           ? "text-yellow-600"
                           : "text-red-600";
+                      const createdAt = tx.created_at
+                        ? new Date(tx.created_at).toLocaleString()
+                        : "N/A";
 
                       return (
                         <tr
                           key={tx.id}
-                          className={isWithdrawal ? "bg-red-50" : "bg-green-50"}
+                          className={`${
+                            isWithdrawal ? "bg-red-50" : "bg-green-50"
+                          } hover:bg-gray-100 transition`}
                         >
                           <td className="p-2 border text-center font-semibold">
                             #{tx.id}
                           </td>
                           <td className="p-2 border text-center">
-                            ${tx.amount.toLocaleString()}
+                            ${tx.amount}
                           </td>
-
                           <td className="p-2 border text-center capitalize">
                             {isWithdrawal
                               ? "Withdrawal"
                               : tx.plan_name || "Deposit"}
                           </td>
-
                           <td
                             className={`p-2 border text-center font-semibold ${statusColor}`}
                           >
-                            {isWithdrawal ? tx.withdrawal_status :  tx.transation_status}
+                            {statusValue}
                           </td>
-
                           <td className="p-2 border text-center text-gray-600">
-                            {new Date(tx.created_at).toLocaleString()}
+                            {createdAt}
                           </td>
-
-                          {/* ✅ Optional: show wallet address for withdrawals only */}
-                          {isWithdrawal && (
-                            <td className="p-2 border text-center text-gray-800">
-                              {tx.target_address || "No wallet provided"}
-                            </td>
-                          )}
+                          <td className="p-2 border text-center text-gray-800 hidden sm:table-cell">
+                            {isWithdrawal
+                              ? tx.target_address || "No wallet"
+                              : "-"}
+                          </td>
                         </tr>
                       );
                     })}
@@ -195,7 +215,9 @@ const loadtransactions = async () => {
                 </table>
               </div>
             ) : (
-              <p className="text-gray-600">No transactions found.</p>
+              <p className="text-gray-600 text-center py-6">
+                No transactions found.
+              </p>
             )}
           </div>
         )}
@@ -203,22 +225,25 @@ const loadtransactions = async () => {
         {activeTab === "addresses" && (
           <div>
             <h2 className="text-2xl font-semibold mb-4">Addresses</h2>
-            <p>Manage your saved addresses here.</p>
+            <p className="text-gray-600">Manage your saved addresses here.</p>
           </div>
         )}
+
         {activeTab === "account" && (
           <div>
             <h2 className="text-2xl font-semibold mb-4">Account Details</h2>
-            {user?.username}
-            <br />
-            {user?.phone}
-            <br></br>
-            {user?.bitcoin_address}
-          </div>
-        )}
-        {activeTab === "logout" && (
-          <div>
-            <h2 className="text-red-500 font-semibold">Logging out...</h2>
+            <div className="text-gray-700 space-y-2">
+              <p>
+                <strong>Username:</strong> {user?.username}
+              </p>
+              <p>
+                <strong>Phone:</strong> {user?.phone || "N/A"}
+              </p>
+              <p>
+                <strong>Bitcoin Address:</strong>{" "}
+                {user?.bitcoin_address || "N/A"}
+              </p>
+            </div>
           </div>
         )}
       </div>
