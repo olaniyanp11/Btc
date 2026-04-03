@@ -8,6 +8,7 @@ import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import Image from "next/image";
 import Link from "next/link";
+import { userService } from "@/api/userService";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -33,18 +34,9 @@ export default function RegisterPage() {
        country: formData.get("country"),
      };
 
-     const response = await fetch("http://localhost/btc/api/create_user.php", {
-       method: "POST",
-       headers: {
-         "Content-Type": "application/json",
-       },
-       body: JSON.stringify(payload),
-       credentials: "include", // keep for PHP session cookies
-     });
+     const data = await userService.register(payload);
 
-     const data = await response.json();
-
-     if (response.ok && data.success) {
+     if (data.success) {
        // ✅ Show success popup
        console.log("User created:", data.user);
        toast.success( data.message +" Redirecting...")
@@ -122,7 +114,7 @@ export default function RegisterPage() {
                 name="phone"
                 required
                 className="w-full px-3 py-2 rounded-md border border-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-400"
-                placeholder="+234 801 234 5678"
+                placeholder="+1 *** *** **** "
               />
             </div>
 

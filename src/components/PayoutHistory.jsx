@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { userService } from "@/api/userService";
 
 const PayoutHistory = () => {
   const [payouts, setPayouts] = useState([]);
@@ -12,10 +13,7 @@ const PayoutHistory = () => {
   useEffect(() => {
     const fetchPayouts = async () => {
       try {
-        const res = await fetch(`${dbUrl}/get_payouts.php`, {
-          credentials: "include",
-        });
-        const data = await res.json();
+        const data = await userService.getPayouts();
 
         if (data.success) {
           setPayouts(data.data);
@@ -30,7 +28,7 @@ const PayoutHistory = () => {
     };
 
     fetchPayouts();
-  }, [dbUrl]);
+  }, []);
 
   return (
     <section className="max-w-full mx-auto px-1 py-12">

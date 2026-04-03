@@ -21,6 +21,7 @@ import Profile from "../../components/Profile";
 import VerticalSidebar from "../../components/VerticalSidebar";
 import VerticalInvestmentPlans from "../../components/VerticalInvestmentPlans";
 import { useAuth } from "../../Auth/AuthContext";
+import { userService } from "@/api/userService";
 import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
 
@@ -33,19 +34,8 @@ const Dashboard = () => {
   useEffect(() => {
     const fetchDashboard = async () => {
       try {
-        const res = await fetch(`${dbUrl}/dashboard.php`, {
-          credentials: "include",
-        });
-
-        if (res.status === 401) {
-          // Not logged in → redirect
-          window.location.href = "/login";
-          return;
-        }
-
-        const data = await res.json();
+        const data = await userService.getDashboard();
         if (data.success) {
-          localStorage.setItem("user", JSON.stringify(data.data.user)); // optional
           setUser(data.data.user);
           console.log(data.data);
         } else {
@@ -54,22 +44,21 @@ const Dashboard = () => {
           router.push("/login");
         }
       } catch (err) {
-        toast.error(err)
+        toast.error(err.message || "Failed to load dashboard");
         console.error("Dashboard fetch failed:", err);
+        if (err.message === 'Unauthorized' || err.message === 'Not logged in') {
+          router.push("/login");
+        }
       }
     };
 
     fetchDashboard();
-  }, [dbUrl]);
+  }, [router, setUser]);
 
   const loadtransactions = async () => {
     if (!user?.id) return;
     try {  
-      const res = await fetch(
-        `${dbUrl}/get_transactions.php?user_id=${user.id}`, {
-          credentials: "include",
-        });
-      const data = await res.json();
+      const data = await userService.getTransactions(user.id);
 
       if (data.success) {
         const transactions = data.transactions;
@@ -120,17 +109,10 @@ const Dashboard = () => {
     }
 
     try {
-      const res = await fetch(`${dbUrl}/withdraw.php`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          bitcoinAddress: withdrawData.bitcoinAddress.trim(),
-          amount: parseFloat(withdrawData.amount),
-        }),
+      const data = await userService.withdraw({
+        bitcoin_address: withdrawData.bitcoinAddress.trim(),
+        amount: parseFloat(withdrawData.amount),
       });
-
-      const data = await res.json();
 
       if (data.success) {
         toast.success(data.message);

@@ -9,6 +9,7 @@ import Footer from "@/components/Footer";
 import Image from "next/image";
 import Link from "next/link";
 import { useAuth } from "@/Auth/AuthContext";
+import { userService } from "@/api/userService";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -61,23 +62,11 @@ export default function LoginPage() {
         password,
       };
 
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_DB_URL}/login.php`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(payload),
-          credentials: "include", // needed for PHP session
-        }
-      );
-
-      const data = await response.json();
+      const data = await userService.login({ email, password });
       console.log(data);
       setUser(data.user)
 
-      if (response.ok && data.success) {
+      if (data.success) {
         login(data);
         toast.success(" Logged in successfully, redirecting...");
         setTimeout(() => {

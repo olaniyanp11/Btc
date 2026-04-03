@@ -12,6 +12,7 @@ import {
 } from "react-icons/fi";
 import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
+import { userService } from "@/api/userService";
 
 const VerticalSidebar = ({ user }) => {
   const [activeTab, setActiveTab] = useState("dashboard");
@@ -38,11 +39,7 @@ const VerticalSidebar = ({ user }) => {
 
   const handleLogout = async () => {
     try {
-      const res = await fetch(`${dbUrl}/logout.php`, {
-        method: "POST",
-        credentials: "include",
-      });
-      const data = await res.json();
+      const data = await userService.logout();
       if (data.success) {
         localStorage.removeItem("user");
         sessionStorage.clear();
@@ -58,13 +55,7 @@ const VerticalSidebar = ({ user }) => {
   const loadTransactions = async () => {
     if (!user?.id) return;
     try {
-      const res = await fetch(
-        `${dbUrl}/get_transactions.php?user_id=${user.id}`,
-        {
-          credentials: "include",
-        }
-      );
-      const data = await res.json();
+      const data = await userService.getTransactions(user.id);
       if (data.success) {
         setTransactions(data.transactions);
       } else {

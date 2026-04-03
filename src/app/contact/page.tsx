@@ -4,6 +4,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
+import { userService } from "@/api/userService";
 
 export default function Contact() {
   const [form, setForm] = useState({
@@ -22,13 +23,7 @@ export default function Contact() {
     setLoading(true);
 
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_DB_URL}/contact.php`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-
-      const data = await res.json();
+      const data = await userService.sendContact(form);
 
       if (data.success) {
         toast.success(data.message);
@@ -36,9 +31,9 @@ export default function Contact() {
       } else {
         toast.error(data.message || "Failed to send message.");
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      toast.error("An error occurred. Please try again.");
+      toast.error(err.message || "An error occurred. Please try again.");
     } finally {
       setLoading(false);
     }

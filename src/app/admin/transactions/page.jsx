@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { adminService } from "@/api/adminService";
+import toast from "react-hot-toast";
 
 export default function AdminTransactions() {
   const [transactions, setTransactions] = useState([]);
@@ -14,22 +16,20 @@ export default function AdminTransactions() {
   // ✅ Fetch all transactions
   const fetchTransactions = async () => {
     try {
-      const res = await fetch(
-        "http://localhost/btc/api/admin/get_transactions.php",
-        {
-          method: "POST",
-          credentials: "include",
-        }
-      );
-      const data = await res.json();
+      setLoading(true);
+      const data = await adminService.getTransactions();
       if (data.success) {
-        setTransactions(data.transactions);
-        setFiltered(data.transactions);
+        const transactionList = data.data || data.transactions || [];
+        setTransactions(transactionList);
+        setFiltered(transactionList);
       } else {
-        console.error(data.message);
+        toast.error(data.message || "Failed to fetch transactions");
       }
     } catch (err) {
       console.error("Error fetching transactions:", err);
+      toast.error(err.message || "Error fetching transactions");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -41,18 +41,9 @@ export default function AdminTransactions() {
   const updateStatus = async (id, newStatus) => {
     try {
       setLoading(true);
-      const res = await fetch(
-        "http://localhost/btc/api/admin/update_transaction.php",
-        {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id, status: newStatus }),
-        }
-      );
-      const result = await res.json();
+      const result = await adminService.updateTransaction({ id, status: newStatus });
       if (result.success) {
-        alert(result.message);
+        toast.success(result.message);
         // Update local state
         setTransactions((prev) =>
           prev.map((tx) =>
@@ -60,10 +51,10 @@ export default function AdminTransactions() {
           )
         );
       } else {
-        alert(result.message);
+        toast.error(result.message || "Update failed");
       }
     } catch (err) {
-      alert("Error updating transaction");
+      toast.error(err.message || "Error updating transaction");
     } finally {
       setLoading(false);
     }

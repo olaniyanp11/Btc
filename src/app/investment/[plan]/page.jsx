@@ -10,6 +10,7 @@ import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { useAuth } from "../../../Auth/AuthContext";
 import { toast } from "react-hot-toast";
+import { userService } from "@/api/userService";
 import Wallet  from "@/components/Wallet";
 const plans = [
   {
@@ -96,26 +97,20 @@ const InvestmentPlanPage = ({ params }) => {
     }
 
     try {
-      const res = await fetch(`${dbUrl}/create_transaction.php`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          plan_name: plan.name,
-          amount: investAmount,
-        }),
+      const data = await userService.deposit({
+        plan: plan.name,
+        amount: investAmount,
       });
 
-      const data = await res.json();
       if (data.success) {
-        toast.success("Investment successful!");
-        router.push("/dashboard"); // redirect to dashboard or success page
+        toast.success(data.message || "Investment created successfully!");
+        router.push("/dashboard");
       } else {
-        toast.error(data.message || "Investment failed");
+        toast.error(data.message || "Failed to create investment");
       }
     } catch (err) {
       console.error(err);
-      toast.error("Server error occurred");
+      toast.error(err.message || "Something went wrong. Try again.");
     }
   };
 

@@ -37,6 +37,8 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import Sidebar from "./Sidebar";
+import { adminService } from "@/api/adminService";
+import { useAdmin } from "@/context/AdminContext";
 
 export default function Dashboard() {
   const [activeTab, setActiveTab] = useState("home");
@@ -53,6 +55,7 @@ const [contacts, setContacts] = useState([]);
   const [contactSearch, setContactSearch] = useState("");
   const [contactFilter, setContactFilter] = useState("all"); // e.g. read/unread/all
   const [filteredContacts, setFilteredContacts] = useState([]);
+  const [adminLogs, setAdminLogs] = useState([]);
   const [isOpen, setIsOpen] = useState(false)
   const [saving, setSaving] = useState(false);
 
@@ -86,33 +89,53 @@ const [contacts, setContacts] = useState([]);
   const fetchDashboard = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${dbUrl}/admin/dashboard.php`, {
-        credentials: "include",
-      });
-      if (res.status === 401) {
-        window.location.href = "/login";
-        return;
-      }
-      const data = await res.json();
+      const data = await adminService.getAnalytics();
       if (data.success) {
-        const { user, stats, users, payouts, contact_messages } = data.data;
-        console.log(data.data)
-        setUser(user);
-        setStats(stats || {});
-        setUsersList(users || []);
-        setPayouts(payouts || []);
-      setContacts(contact_messages || []);
+        const payload = data.data || data;
+        // Map payload keys from documentation to component state
+        const {
+          user,
+          total_users,
+          total_transactions,
+          total_deposits,
+          total_withdrawals,
+          active_sessions,
+          recent_admin_logs,
+          users, // for usersList
+          payouts, // for payouts
+          contact_messages // for contacts
+        } = payload;
+
+        console.log("Admin Data Payload:", payload);
+
+        if (user) setUser(user);
+
+        // Update stats mapping to documentation keys
+        setStats({
+          users_count: total_users || 0,
+          total_invested: total_deposits || 0,
+          total_withdrawals: total_withdrawals || 0,
+          total_transactions: total_transactions || 0,
+          active_sessions: active_sessions || 0,
+        });
+
+        if (users) setUsersList(users);
+        if (payouts) setPayouts(payouts);
+        if (contact_messages) setContacts(contact_messages);
+        if (recent_admin_logs) setAdminLogs(recent_admin_logs);
 
       } else {
         toast.error(data.message || "Failed to load dashboard");
         logout();
-        router.push("/login");
+        router.push("/admin-portal");
       }
     } catch (err) {
       console.error(err);
-      toast.error("Error loading dashboard");
-      logout();
-      router.push("/login");
+      toast.error(err.message || "Error loading dashboard");
+      if (err.message === 'Unauthorized' || err.message === 'Not logged in') {
+        logout();
+        router.push("/admin-portal");
+      }
     } finally {
       setLoading(false);
     }
@@ -120,7 +143,7 @@ const [contacts, setContacts] = useState([]);
 
   useEffect(() => {
     fetchDashboard();
-  }, [dbUrl]);
+  }, [router]); // router is stable, but adding it for safety.
 useEffect(() => {
   if (!Array.isArray(contacts)) return;
 
@@ -148,19 +171,16 @@ useEffect(() => {
   const fetchTransactions = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${dbUrl}/admin/get_transactions.php`, {
-        method: "POST",
-        credentials: "include",
-      });
-      const data = await res.json();
+      const data = await adminService.getTransactions();
       if (data.success) {
-        setTransactions(data.transactions);
-        setFiltered(data.transactions);
+        const transactionList = data.data || data.transactions || [];
+        setTransactions(transactionList);
+        setFiltered(transactionList);
       } else {
         toast.error(data.message);
       }
     } catch (err) {
-      toast.error("Error fetching transactions");
+      toast.error(err.message || "Error fetching transactions");
     } finally {
       setLoading(false);
     }
@@ -178,17 +198,9 @@ useEffect(() => {
   const updateStatus = async (id, newStatus) => {
     try {
       setLoading(true);
-      const res = await fetch(`${dbUrl}/admin/update_transaction.php`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, status: newStatus }),
-      });
-      const result = await res.json();
+      const result = await adminService.updateTransaction({ id, status: newStatus });
       if (result.success) {
         toast.success(result.message);
-
-        // ✅ this updates the local transactions array properly
         setTransactions((prev) =>
           prev.map((tx) =>
             tx.id === id ? { ...tx, status: result.updated_status } : tx
@@ -200,7 +212,7 @@ useEffect(() => {
         toast.error(result.message);
       }
     } catch (err) {
-      toast.error("Error updating transaction");
+      toast.error(err.message || "Error updating transaction");
     } finally {
       setLoading(false);
     }
@@ -215,37 +227,16 @@ useEffect(() => {
     try {
       setLoading(true);
 
-      // Build the request body dynamically
-      const body = {
+      const result = await adminService.updateTransaction({
         id: transaction_id,
         status,
-        user_id,
-      };
-
-      // If it's a manual update, mark it and send "add_balance" instead of overriding
-      if (manual === true) {
-        body.manual = true;
-        body.add_balance = newBalance; // means: add to balance
-      } else {
-        body.new_balance = newBalance; // means: override
-      }
-
-      // Only include manual if true
-      if (manual === true) {
-        body.manual = true;
-      }
-
-      const res = await fetch(`${dbUrl}/admin/update_transaction.php`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        manual: !!manual,
+        user_id: user_id,
+        add_balance: newBalance,
       });
 
-      const result = await res.json();
-
       if (result.success) {
-        toast.success(result.message || "Balance updated successfully");
+        toast.success(result.message || "Transaction updated successfully");
 
         // ✅ Update UI immediately
         setFiltered((prev) =>
@@ -259,11 +250,11 @@ useEffect(() => {
         await fetchDashboard?.();
         await fetchTransactions?.();
       } else {
-        toast.error(result.message || "Failed to update balance");
+        toast.error(result.message || "Failed to update transaction");
       }
     } catch (error) {
-      console.error("Error updating balance:", error);
-      toast.error("Server error updating balance");
+      console.error("Error updating transaction:", error);
+      toast.error(error.message || "Server error updating transaction");
     } finally {
       setLoading(false);
     }
@@ -289,13 +280,7 @@ useEffect(() => {
   const handleAdd = async () => {
     try {
       setSaving(true);
-      const res = await fetch(`${dbUrl}/admin/add_payout.php`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newPayout),
-      });
-      const data = await res.json();
+      const data = await adminService.addPayout(newPayout);
       if (data.success) {
         toast.success("Payout added");
         setNewPayout({
@@ -313,7 +298,7 @@ useEffect(() => {
         toast.error(data.message || "Failed to add payout");
       }
     } catch (err) {
-      toast.error("Error adding payout");
+      toast.error(err.message || "Error adding payout");
     } finally {
       setSaving(false);
     }
@@ -323,13 +308,7 @@ useEffect(() => {
     if (!p || !p.id) return toast.error("No payout selected");
     try {
       setSaving(true);
-      const res = await fetch(`${dbUrl}/admin/update_payout.php`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(p),
-      });
-      const data = await res.json();
+      const data = await adminService.updatePayout(p);
       if (data.success) {
         toast.success("Payout updated");
         setEditModalOpen(false);
@@ -339,7 +318,7 @@ useEffect(() => {
         toast.error(data.message || "Failed to update payout");
       }
     } catch (err) {
-      toast.error("Error updating payout");
+      toast.error(err.message || "Error updating payout");
     } finally {
       setSaving(false);
     }
@@ -348,11 +327,7 @@ useEffect(() => {
   const handleDelete = async (id) => {
     if (!confirm("Delete this payout?")) return;
     try {
-      const res = await fetch(`${dbUrl}/admin/delete_payout.php?id=${id}`, {
-        method: "POST",
-        credentials: "include",
-      });
-      const data = await res.json();
+      const data = await adminService.deletePayout(id);
       if (data.success) {
         toast.success("Payout deleted");
         setPayouts((prev) => prev.filter((x) => x.id !== id));
@@ -360,40 +335,27 @@ useEffect(() => {
         toast.error(data.message || "Failed to delete payout");
       }
     } catch (err) {
-      toast.error("Error deleting payout");
+      toast.error(err.message || "Error deleting payout");
     }
   };
 
   const handleLogout = async () => {
     try {
-      const res = await fetch(`${dbUrl}/logout.php`, {
-        method: "POST",
-        credentials: "include",
-      });
-      const data = await res.json();
-      if (data.success) {
-        localStorage.removeItem("user");
-        sessionStorage.clear();
-        await logout();
-        toast.success("Logged out successfully");
-        router.push("/login");
-      }
+      localStorage.removeItem("user");
+      sessionStorage.clear();
+      await logout();
+      toast.success("Logged out successfully");
+      router.push("/admin-portal");
     } catch (err) {
       console.error(err);
       await logout();
       toast.error("Logout failed");
-      router.push("/login");
+      router.push("/admin-portal");
     }
   };
 const markAsRead = async (id) => {
   try {
-    const res = await fetch(`${dbUrl}/admin/mark_contact_read.php`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ id }),
-    });
-    const data = await res.json();
+    const data = await adminService.markContactRead(id);
     if (data.success) {
       toast.success("Marked as read");
       setContacts((prev) =>
@@ -401,25 +363,20 @@ const markAsRead = async (id) => {
       );
     } else toast.error(data.message);
   } catch (err) {
-    toast.error("Error updating contact");
+    toast.error(err.message || "Error updating contact");
   }
 };
 
 const deleteContact = async (id) => {
   if (!confirm("Delete this message?")) return;
   try {
-    const res = await fetch(`${dbUrl}/admin/delete_contact.php?id=${id}`, {
-      method: "POST",
-      credentials: "include",
-      body: JSON.stringify({ id }),
-    });
-    const data = await res.json();
+    const data = await adminService.deleteContact(id);
     if (data.success) {
       toast.success("Message deleted");
       setContacts((prev) => prev.filter((c) => c.id !== id));
     } else toast.error(data.message);
   } catch (err) {
-    toast.error("Error deleting contact");
+    toast.error(err.message || "Error deleting contact");
   }
 };
 
@@ -463,11 +420,11 @@ const deleteContact = async (id) => {
           <nav className="flex flex-col p-4 space-y-3">
             {[
               ["home", "Home", FiHome],
-              ["contacts", "contacts", FiBarChart2],
+              ["contacts", "Messages", FiBarChart2],
               ["users", "Users", FiUser],
-              ["payouts", "Payouts", FiDollarSign], // Changed one Icon for diversity
-              ["transactions", "Transactions", FiList], // Changed one Icon for diversity
-              ["profile", "Profile", FiSettings], // Changed one Icon for diversity
+              ["payouts", "Payouts", FiDollarSign],
+              ["transactions", "Transactions", FiList],
+              ["profile", "Profile", FiSettings],
             ].map(([tab, label, Icon]) => (
               <button
                 key={tab}
@@ -537,8 +494,8 @@ const deleteContact = async (id) => {
                   color: "from-green-50 to-green-100",
                 },
                 {
-                  title: "Active Plans",
-                  value: stats.active_plans || 3,
+                  title: "Active Sessions",
+                  value: stats.active_sessions || 0,
                   icon: "",
                   color: "from-purple-50 to-purple-100",
                 },
@@ -598,6 +555,40 @@ const deleteContact = async (id) => {
                   />
                 </LineChart>
               </ResponsiveContainer>
+            </div>
+            {/* Admin Logs */}
+            <div className="bg-white rounded-2xl shadow p-6">
+              <h2 className="text-lg font-semibold text-gray-700 mb-4">
+                Recent Admin Logs
+              </h2>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm text-left text-gray-500">
+                  <thead className="text-xs text-gray-700 uppercase bg-gray-50">
+                    <tr>
+                      <th className="px-4 py-2">Admin</th>
+                      <th className="px-4 py-2">Action</th>
+                      <th className="px-4 py-2">Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200">
+                    {adminLogs.length === 0 ? (
+                      <tr>
+                        <td colSpan="3" className="px-4 py-4 text-center">No logs found</td>
+                      </tr>
+                    ) : (
+                      adminLogs.slice(0, 5).map((log, i) => (
+                        <tr key={i} className="hover:bg-gray-50">
+                          <td className="px-4 py-2 font-medium text-gray-900">{log.admin_name}</td>
+                          <td className="px-4 py-2 capitalize">{log.action.replace(/_/g, ' ')}</td>
+                          <td className="px-4 py-2 text-xs">
+                            {new Date(log.created_at).toLocaleString()}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
             {/* Top Investors */}
             <div className="bg-white rounded-2xl shadow p-6">

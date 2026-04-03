@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
+import { userService } from "@/api/userService";
 
 const Profile = ({ user, setUser }) => {
   const router = useRouter();
@@ -60,13 +61,7 @@ const Profile = ({ user, setUser }) => {
 
   const handleSubmit = async () => {
     try {
-      const res = await fetch(`${dbUrl}/update_profile.php`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(formData),
-      });
-      const data = await res.json();
+      const data = await userService.updateProfile(formData);
       if (data.success) {
         setUser({ ...user, ...formData }); // update parent state
         toast.success("Profile updated successfully");
@@ -75,17 +70,13 @@ const Profile = ({ user, setUser }) => {
       }
     } catch (err) {
       console.error(err);
-      toast.error("Profile update failed");
+      toast.error(err.message || "Profile update failed");
     }
   };
 
   const handleLogout = async () => {
     try {
-      const res = await fetch(`${dbUrl}/logout.php`, {
-        method: "POST",
-        credentials: "include",
-      });
-      const data = await res.json();
+      const data = await userService.logout();
       if (data.success) {
         localStorage.removeItem("user");
         sessionStorage.clear();
