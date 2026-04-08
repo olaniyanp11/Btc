@@ -1,23 +1,21 @@
 "use client";
 import React, { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { CgShoppingCart, CgMenu, CgClose } from "react-icons/cg";
 import { MdKeyboardArrowDown } from "react-icons/md";
 import { motion, AnimatePresence } from "framer-motion";
 import { FiPlus, FiMinus } from "react-icons/fi";
-
-type DropdownItem = {
-  label: string;
-  href: string;
-};
+import { useAuth } from "@/Auth/AuthContext";
+import { userService } from "@/api/userService";
+import { toast } from "react-hot-toast";
+import { useRouter } from "next/navigation";
 
 const Dropdown = ({
   label,
   items,
 }: {
   label: string;
-  items: DropdownItem[];
+  items: { label: string; href: string; onClick?: () => void }[];
 }) => {
   return (
     <div className="relative group">
@@ -33,6 +31,12 @@ const Dropdown = ({
           <Link
             key={i}
             href={item.href}
+            onClick={(e) => {
+              if (item.onClick) {
+                e.preventDefault();
+                item.onClick();
+              }
+            }}
             className="block px-4 py-2 hover:bg-gray-100 border-b border-b-gray-200 last:border-none"
           >
             {item.label}
@@ -46,17 +50,44 @@ const Dropdown = ({
 const Nav = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openSection, setOpenSection] = useState<string | null>(null);
+  const { user, logout: localLogout } = useAuth();
+  const router = useRouter();
 
   const toggleSection = (section: string) => {
     setOpenSection(openSection === section ? null : section);
   };
 
+  const handleLogout = async () => {
+    try {
+      const res = await userService.logout();
+      if (res.success) {
+        localLogout();
+        toast.success("Logged out successfully");
+        router.push("/login");
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Logout failed";
+      toast.error(msg);
+    }
+  };
+
+  const accountItems = user 
+    ? [
+        { label: "Dashboard", href: user.role === 'admin' ? "/admin" : "/dashboard" },
+        { label: "Logout", href: "#", onClick: handleLogout },
+      ]
+    : [
+        { label: "Login", href: "/login" },
+        { label: "Register", href: "/register" },
+        { label: "Forget Password", href: "/forgot-password" },
+      ];
+
   return (
     <nav className="w-full bg-white text-primary border-b border-gray-200 px-4 relative">
       <div className="flex h-16 items-center justify-between">
         {/* Logo */}
-        <div className="flex">
-          <Image src="/images/logo.png" alt="Logo" width={200} height={40} />
+        <div className="flex font-bold text-2xl text-[#020047]">
+          CryptoVestHub
         </div>
 
         {/* Desktop Links */}
@@ -67,12 +98,11 @@ const Nav = () => {
 
           <Dropdown
             label="Account"
-            items={[
-              { label: "My Account", href: "/account/profile" },
-              { label: "Login", href: "/login" },
-              { label: "Register", href: "/register" },
-              { label: "Forget Password", href: "/forgot-password" },
-            ]}
+            items={accountItems.map((item) => ({
+              label: item.label,
+              href: item.href,
+              onClick: item.onClick,
+            }))}
           />
 
           <Dropdown
@@ -143,10 +173,21 @@ const Nav = () => {
                     transition={{ duration: 0.3 }}
                     className="ml-4 flex flex-col space-y-2 overflow-hidden"
                   >
-                    <Link href="/">My Account</Link>
-                    <Link href="/login">Login</Link>
-                    <Link href="/register">Register</Link>
-                    <Link href="/forgot-password">Forget Password</Link>
+                    {accountItems.map((item, i) => (
+                      <Link
+                        key={i}
+                        href={item.href}
+                        onClick={(e) => {
+                          if (item.onClick) {
+                            e.preventDefault();
+                            item.onClick();
+                            setMobileOpen(false);
+                          }
+                        }}
+                      >
+                        {item.label}
+                      </Link>
+                    ))}
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -172,7 +213,9 @@ const Nav = () => {
                   >
                     <Link href="/about">About Us</Link>
                     <Link href="/privacy-policy">privacy Policy</Link>
-                    <Link href="/terms-and-conditions">Terms and conditions</Link>
+                    <Link href="/terms-and-conditions">
+                      Terms and conditions
+                    </Link>
                   </motion.div>
                 )}
               </AnimatePresence>

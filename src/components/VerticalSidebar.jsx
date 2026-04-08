@@ -7,6 +7,7 @@ import {
   FiList,
   FiCreditCard,
   FiUser,
+  FiUsers,
   FiMenu,
   FiX,
 } from "react-icons/fi";
@@ -17,6 +18,8 @@ import { userService } from "@/api/userService";
 const VerticalSidebar = ({ user }) => {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [transactions, setTransactions] = useState([]);
+  const [referrals, setReferrals] = useState([]);
+  const [referralStats, setReferralStats] = useState({});
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const router = useRouter();
 
@@ -25,6 +28,7 @@ const VerticalSidebar = ({ user }) => {
   const tabs = [
     { id: "dashboard", label: "Dashboard", icon: <FiHome /> },
     { id: "transactions", label: "Transactions History", icon: <FiList /> },
+    { id: "referrals", label: "My Referrals", icon: <FiUsers /> },
     { id: "addresses", label: "Addresses", icon: <FiCreditCard /> },
     { id: "account", label: "Account Details", icon: <FiUser /> },
     { id: "logout", label: "Logout", icon: <FiLogOut /> },
@@ -55,11 +59,17 @@ const VerticalSidebar = ({ user }) => {
   const loadTransactions = async () => {
     if (!user?.id) return;
     try {
-      const data = await userService.getTransactions(user.id);
-      if (data.success) {
-        setTransactions(data.transactions);
+      const res = await userService.getTransactions(user.id);
+      if (res.success) {
+        const list =
+          (Array.isArray(res?.data?.transactions) && res.data.transactions) ||
+          (Array.isArray(res?.data) && res.data) ||
+          (Array.isArray(res?.raw?.transactions) && res.raw.transactions) ||
+          (Array.isArray(res?.raw?.data) && res.raw.data) ||
+          [];
+        setTransactions(list);
       } else {
-        toast.error(data.message || "Failed to load transactions");
+        toast.error(res.error?.message || "Failed to load transactions");
       }
     } catch (error) {
       console.error(error);
@@ -67,8 +77,27 @@ const VerticalSidebar = ({ user }) => {
     }
   };
 
+  const loadReferrals = async () => {
+    try {
+      const res = await userService.getReferrals();
+      if (res.success) {
+        setReferrals(res.referrals || res.data?.referrals || []);
+      }
+      const statsRes = await userService.getReferralStats();
+      if (statsRes.success) {
+        setReferralStats(statsRes.stats || statsRes.data?.stats || {});
+      }
+    } catch (error) {
+      console.error(error);
+      toast.error("Error fetching referrals");
+    }
+  };
+
   useEffect(() => {
-    if (user?.id) loadTransactions();
+    if (user?.id) {
+      loadTransactions();
+      loadReferrals();
+    }
   }, [user?.id]);
 
   return (
@@ -127,7 +156,58 @@ const VerticalSidebar = ({ user }) => {
           </div>
         )}
 
-        {activeTab === "transactions" && (
+        {activeTab === "referrals" && (
+          <div className="w-full">
+            <h2 className="text-2xl font-semibold mb-4">My Referrals</h2>
+            
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+              <div className="bg-white p-4 rounded-xl shadow-sm border">
+                <p className="text-gray-500 text-sm">Total Referrals</p>
+                <p className="text-2xl font-bold text-primary">{referralStats.total_referrals || 0}</p>
+              </div>
+              <div className="bg-white p-4 rounded-xl shadow-sm border">
+                <p className="text-gray-500 text-sm">Your Referral Code</p>
+                <p className="text-2xl font-bold text-primary uppercase">{referralStats.referral_code || user?.referral_code || "N/A"}</p>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
+              <div className="p-4 border-b">
+                <h3 className="font-semibold text-gray-700">Referral List</h3>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50 text-gray-600">
+                    <tr>
+                      <th className="p-3 text-left">Username</th>
+                      <th className="p-3 text-left">Email</th>
+                      <th className="p-3 text-left">Joined At</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {referrals.length === 0 ? (
+                      <tr>
+                        <td colSpan={3} className="p-8 text-center text-gray-400">
+                          You haven't referred anyone yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      referrals.map((ref) => (
+                        <tr key={ref.id} className="hover:bg-gray-50 transition">
+                          <td className="p-3 font-medium">{ref.username}</td>
+                          <td className="p-3 text-gray-600">{ref.email}</td>
+                          <td className="p-3 text-gray-500">
+                            {new Date(ref.created_at).toLocaleDateString()}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
           <div className="w-full">
             <h2 className="text-2xl font-semibold mb-4">
               Transactions History
@@ -136,7 +216,7 @@ const VerticalSidebar = ({ user }) => {
               Reload Transactions
             </Button>
 
-            {transactions.length > 0 ? (
+            {Array.isArray(transactions) && transactions.length > 0 ? (
               <div className="overflow-x-auto">
                 <table className="w-full border border-gray-200 text-sm">
                   <thead className="bg-gray-100 text-gray-800">
@@ -152,7 +232,7 @@ const VerticalSidebar = ({ user }) => {
                     </tr>
                   </thead>
                   <tbody>
-                    {transactions.map((tx) => {
+                    {(Array.isArray(transactions) ? transactions : []).map((tx) => {
                       const isWithdrawal =
                         tx.transaction_type?.toLowerCase() === "withdrawal";
                       const statusValue = isWithdrawal
@@ -211,7 +291,9 @@ const VerticalSidebar = ({ user }) => {
               </p>
             )}
           </div>
-        )}
+     
+
+
 
         {activeTab === "addresses" && (
           <div>

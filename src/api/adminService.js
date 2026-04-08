@@ -1,46 +1,16 @@
-const BASE_URL = process.env.NEXT_PUBLIC_DB_URL || 'http://localhost/btc/api';
-
-const apiFetch = async (endpoint, options = {}) => {
-  const url = `${BASE_URL}${endpoint}`;
-  const defaultOptions = {
-    ...options,
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  };
-
-  if (options.body && typeof options.body === 'object') {
-    defaultOptions.body = JSON.stringify(options.body);
-  }
-
-  const response = await fetch(url, defaultOptions);
-
-  if (!response.ok) {
-    console.error(`[API Error] ${url}: ${response.status}`);
-    let errorData;
-    try {
-      errorData = await response.json();
-    } catch (e) {
-      throw new Error(`HTTP Error ${response.status}`);
-    }
-    throw new Error(errorData.message || 'Something went wrong');
-  }
-
-  const data = await response.json();
-  console.dir(data); // Raw debug output
-  console.log(`[Admin Fetch Success] ${url}`, data);
-  return data;
-};
+import { apiFetch } from './client';
 
 export const adminService = {
   login: (credentials) => apiFetch('/admin/login.php', {
     method: 'POST',
     body: credentials,
   }),
+  checkSession: () => apiFetch('/admin/check_session.php'),
+  logout: () => apiFetch('/admin/logout.php', { method: 'POST' }),
   getAnalytics: () => apiFetch('/admin/analytics.php'),
+  getAnalyticsTimeseries: (days = 30) => apiFetch(`/admin/analytics_timeseries.php?days=${encodeURIComponent(days)}`),
   getTransactions: () => apiFetch('/admin/get_transactions.php'),
+  getUsers: () => apiFetch('/admin/get_users.php'),
   updateTransaction: (transactionData) => {
     const body = {
       id: transactionData.id,
@@ -70,6 +40,7 @@ export const adminService = {
     method: 'POST',
     body: payoutData,
   }),
+  getMessages: () => apiFetch('/admin/get_messages.php'),
   markContactRead: (id) => apiFetch('/admin/mark_contact_read.php', {
     method: 'POST',
     body: { id },

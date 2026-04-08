@@ -54,7 +54,7 @@ const STwoColumnSection: React.FC<TwoColumnSectionProps> = ({
             NO CRYPTO WALLET OR COLD STORAGE
           </h3>
           <p>
-            Trading with Cryptodeskgain means that no physical delivery of the
+            Trading with CryptoVestHub means that no physical delivery of the
             coin is required and profits are credited to your account instantly.
           </p>
 
@@ -80,7 +80,7 @@ const STwoColumnSection: React.FC<TwoColumnSectionProps> = ({
             COMMITMENT TO BEST EXECUTION
           </h3>
           <p>
-            Cryptodeskgain is committed to continuously obtaining the best
+            CryptoVestHub is committed to continuously obtaining the best
             possible outcome for client orders. We enable our clients and the
             public to evaluate the quality of our execution practices and to
             identify the top five execution venues where client orders are

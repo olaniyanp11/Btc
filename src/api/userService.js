@@ -1,42 +1,11 @@
-const BASE_URL = process.env.NEXT_PUBLIC_DB_URL || 'http://localhost/btc/api';
-
-const apiFetch = async (endpoint, options = {}) => {
-  const url = `${BASE_URL}${endpoint}`;
-  const defaultOptions = {
-    ...options,
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  };
-
-  if (options.body && typeof options.body === 'object') {
-    defaultOptions.body = JSON.stringify(options.body);
-  }
-
-  const response = await fetch(url, defaultOptions);
-
-  if (!response.ok) {
-    console.error(`[API Error] ${url}: ${response.status}`);
-    let errorData;
-    try {
-      errorData = await response.json();
-    } catch (e) {
-      throw new Error(`HTTP Error ${response.status}`);
-    }
-    throw new Error(errorData.message || 'Something went wrong');
-  }
-
-  return await response.json();
-};
+import { apiFetch } from './client';
 
 export const userService = {
   login: (credentials) => apiFetch('/user/login.php', {
     method: 'POST',
     body: credentials,
   }),
-  register: (userData) => apiFetch('/user/register.php', {
+  register: (userData) => apiFetch('/user/create_user.php', {
     method: 'POST',
     body: userData,
   }),
@@ -50,6 +19,7 @@ export const userService = {
     body: {
       plan_name: depositData.plan,
       amount: depositData.amount,
+      transaction_type: 'deposit',
     },
   }),
   withdraw: (withdrawalData) => apiFetch('/user/withdraw.php', {
@@ -60,6 +30,7 @@ export const userService = {
     },
   }),
   getTransactions: (userId) => apiFetch(`/user/get_transactions.php?user_id=${userId}`),
+  checkSession: () => apiFetch('/user/check_session.php'),
   sendContact: (contactData) => apiFetch('/user/contact.php', {
     method: 'POST',
     body: contactData,
@@ -71,5 +42,7 @@ export const userService = {
   logout: () => apiFetch('/user/logout.php', {
     method: 'POST',
   }),
-  getPayouts: () => apiFetch('/user/get_payouts.php'),
+  getPayouts: () => apiFetch('/get_payouts.php'),
+  getReferrals: () => apiFetch('/user/get_referrals.php'),
+  getReferralStats: () => apiFetch('/user/get_referral_stats.php'),
 };

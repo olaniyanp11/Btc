@@ -14,7 +14,7 @@ export default function WalletQRCode({ walletAddress }: { walletAddress: string 
       setCopied(true);
       toast.success("Wallet address copied!");
       setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
+    } catch {
       toast.error("Failed to copy!");
     }
   };
@@ -27,7 +27,7 @@ export default function WalletQRCode({ walletAddress }: { walletAddress: string 
           text: `Here’s my wallet address: ${walletAddress}`,
         });
         toast.success("Shared successfully!");
-      } catch (err) {
+      } catch {
         toast.error("Share cancelled or failed");
       }
     } else {

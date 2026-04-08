@@ -16,7 +16,9 @@ const PayoutHistory = () => {
         const data = await userService.getPayouts();
 
         if (data.success) {
-          setPayouts(data.data);
+          const list = data.payouts || data.data?.payouts || data.data || [];
+          setPayouts(list);
+    
         } else {
           console.error("Error fetching payouts:", data.message);
         }

@@ -29,9 +29,9 @@ export default function PrivacyPolicyPage() {
           <p className="text-gray-700 mb-4 text-sm leading-relaxed">
             This Agreement is entered into by and these Terms & Conditions
             (hereinafter referred to as the “Agreement”) shall regulate the
-            relationship between <strong>cryptodeskgain</strong> and the user (a
+            relationship between <strong>CryptoVestHub</strong> and the user (a
             natural or legal entity) (hereinafter referred to as the “Client”)
-            of <strong>www.cryptodeskgain.com</strong> (hereinafter referred as
+            of <strong>www.CryptoVestHub.com</strong> (hereinafter referred as
             the “Website”).
           </p>
 

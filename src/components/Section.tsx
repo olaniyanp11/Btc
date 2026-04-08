@@ -7,7 +7,7 @@ const slides = [
   {
     bg: "/images/hero2.jpg",
     position: "left",
-    title: "Maximum profit from crypto Desk Gain",
+    title: "Maximum profit from CryptoVestHub",
   },
   {
     bg: "/images/hero.jpg",
