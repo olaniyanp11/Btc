@@ -74,7 +74,7 @@ export default function PrivacyPolicyPage() {
           HOME OF SMART TRADERS
         </h2>
         <p className="text-sm leading-7 tracking-wide text-gray-600 mt-4 text-justify">
-          CRYPTO DESK GAIN LTD is an investment company, located at Senator
+          CryptoVestHub LTD is an investment company, located at Senator
           House, 85 Queen Victoria St, London EC4V 4AB, UK with company
           registration number 13048936, founded by commercial traders with five
           years experience of successful activity in the Forex market, as well
@@ -132,7 +132,7 @@ export default function PrivacyPolicyPage() {
       {/* Company Info */}
       <section className="max-w-5xl mx-auto px-6 mt-16 space-y-6">
         <p className="text-sm leading-7 tracking-wide text-gray-600 text-justify">
-          Our award-winning Crypto Desk Gain platform gives you everything you
+          Our award-winning CryptoVestHub platform gives you everything you
           need to make the most of your investments in Currencies, Cash
           Equities, Cash Indices, Metals, Energies, Oil and Gas and much more.
         </p>

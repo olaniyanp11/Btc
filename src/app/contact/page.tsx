@@ -4,6 +4,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
+import { userService } from "@/api/userService";
 
 export default function Contact() {
   const [form, setForm] = useState({
@@ -14,31 +15,26 @@ export default function Contact() {
   });
   const [loading, setLoading] = useState(false);
 
-  const handleChange = (e: { target: { name: any; value: any; }; }) =>
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm({ ...form, [e.target.name]: e.target.value });
 
-  const handleSubmit = async (e: { preventDefault: () => void; }) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
 
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_DB_URL}/contact.php`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-
-      const data = await res.json();
+      const data = await userService.sendContact(form);
 
       if (data.success) {
-        toast.success(data.message);
+        toast.success(data.raw?.message || "Message sent successfully!");
         setForm({ full_name: "", email: "", subject: "", message: "" });
       } else {
-        toast.error(data.message || "Failed to send message.");
+        toast.error(data.error?.message || "Failed to send message.");
       }
-    } catch (err) {
+    } catch (err: unknown) {
       console.error(err);
-      toast.error("An error occurred. Please try again.");
+      const msg = err instanceof Error ? err.message : "An error occurred. Please try again.";
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

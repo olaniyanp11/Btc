@@ -10,14 +10,12 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
-import { BsBarChartFill, BsClockFill } from "react-icons/bs";
-import { BiBarChart } from "react-icons/bi";
-import { GiProfit } from "react-icons/gi";
 import Link from "next/link";
 
 const plans = [
   {
     name: "Starter plan",
+    slug: "starter-plan", // Added slug
     minimum: 200,
     maximum: 5000,
     referral: "5%",
@@ -26,6 +24,7 @@ const plans = [
   },
   {
     name: "Silver plan",
+    slug: "silver-plan", // Added slug
     minimum: 5000,
     maximum: 11000,
     referral: "5%",
@@ -34,6 +33,7 @@ const plans = [
   },
   {
     name: "Gold plan",
+    slug: "gold-plan", // Added slug
     minimum: 11000,
     maximum: 22000,
     referral: "5%",
@@ -42,6 +42,7 @@ const plans = [
   },
   {
     name: "Diamond plan",
+    slug: "diamond-plan", // Added slug
     minimum: 22000,
     maximum: 40000,
     referral: "5%",
@@ -50,6 +51,7 @@ const plans = [
   },
   {
     name: "Platinum plan",
+    slug: "platinum-plan", // Added slug
     minimum: 40000,
     maximum: 60000,
     referral: "5%",
@@ -71,13 +73,18 @@ const VerticalInvestmentPlans = () => {
 
         <div className="flex flex-col gap-6 mt-4">
           {plans.map((plan, index) => (
-            <Link key={index} href={`/investment/${encodeURIComponent(plan.name)}`} className="bg-primary p-4 rounded-lg flex flex-col items-center text-white shadow-md">
+            <Link
+              key={index}
+              href={`/investment/${plan.slug}/`}
+              className="bg-primary p-4 rounded-lg flex flex-col items-center text-white shadow-md hover:opacity-90 transition-opacity"
+            >
               <Image
                 src="/images/plan.png"
                 width={200}
                 height={200}
                 alt={plan.name}
                 className="mb-2"
+                unoptimized // Added this since you're on static export
               />
               <h2 className="text-lg font-bold">{plan.name}</h2>
               <div className="flex flex-col gap-1 mt-2 w-full text-left">
@@ -87,7 +94,7 @@ const VerticalInvestmentPlans = () => {
                 <p>Duration: {plan.duration}</p>
                 <p>Profit: {plan.profit}</p>
               </div>
-              <Button className="mt-2 w-full bg-accent text-white">
+              <Button className="mt-2 w-full bg-accent text-white pointer-events-none">
                 Invest Under {plan.name}
               </Button>
             </Link>

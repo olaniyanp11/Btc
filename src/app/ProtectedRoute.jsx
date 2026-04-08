@@ -5,17 +5,17 @@ import { useAuth } from "../Auth/AuthContext";
 
 export default function ProtectedRoute({ children }) {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, initializing } = useAuth();
 
   useEffect(() => {
-    // 🚫 If there's no user in the bowl, redirect to login
+    if (initializing) return;
     if (!user) {
       router.push("/login");
     }
-  }, [user, router]);
+  }, [user, router, initializing]);
 
   // 💧 Wait for user to load or redirect
-  if (!user) {
+  if (initializing || !user) {
     return (
       <div className="h-screen flex items-center justify-center text-gray-600">
         Checking authentication...

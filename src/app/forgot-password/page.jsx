@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
+import { userService } from "@/api/userService";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -16,18 +17,10 @@ export default function ForgotPasswordPage() {
     setLoading(true);
 
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_DB_URL}/forgot-password.php`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ email }),
-      });
-
-      const data = await res.json();
+      const data = await userService.forgotPassword(email);
       console.log("Forgot password response:", data);
 
-      if (res.ok && data.success) {
+      if (data.success) {
         toast.success("Temporary password sent to your email!");
         router.push("/login");
       } else {
@@ -35,7 +28,7 @@ export default function ForgotPasswordPage() {
       }
     } catch (err) {
       console.error(err);
-      toast.error("Something went wrong. Please try again.");
+      toast.error(err.message || "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }

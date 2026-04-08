@@ -21,6 +21,7 @@ import Profile from "../../components/Profile";
 import VerticalSidebar from "../../components/VerticalSidebar";
 import VerticalInvestmentPlans from "../../components/VerticalInvestmentPlans";
 import { useAuth } from "../../Auth/AuthContext";
+import { userService } from "@/api/userService";
 import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
 
@@ -29,54 +30,72 @@ const Dashboard = () => {
   const [balance, setBalance] = useState(0);
   const router = useRouter();
   const { user, setUser } = useAuth();
+  const [referralLink, setReferralLink] = useState("");
+  const [totalReferrals, setTotalReferrals] = useState(0);
+
+  const copyReferralLink = () => {
+    if (!referralLink) return;
+    navigator.clipboard.writeText(referralLink);
+    toast.success("Referral link copied to clipboard!");
+  };
+
   const dbUrl = process.env.NEXT_PUBLIC_DB_URL;
+  
   useEffect(() => {
     const fetchDashboard = async () => {
       try {
-        const res = await fetch(`${dbUrl}/dashboard.php`, {
-          credentials: "include",
-        });
-
-        if (res.status === 401) {
-          // Not logged in → redirect
-          window.location.href = "/login";
-          return;
-        }
-
-        const data = await res.json();
+        const data = await userService.getDashboard();
         if (data.success) {
-          localStorage.setItem("user", JSON.stringify(data.data.user)); // optional
           setUser(data.data.user);
-          console.log(data.data);
         } else {
           toast.error(data.message);
           setUser(null);
           router.push("/login");
         }
       } catch (err) {
-        toast.error(err)
-        console.error("Dashboard fetch failed:", err);
+        toast.error(err.message || "Failed to load dashboard");
+        if (err.message === 'Unauthorized' || err.message === 'Not logged in') {
+          router.push("/login");
+        }
+      }
+    };
+
+    const fetchReferralStats = async () => {
+      try {
+        const res = await userService.getReferralStats();
+        if (res.success) {
+          const stats = res.data || res.stats;
+          if (stats) {
+            setReferralLink(stats.referral_link || "");
+            setTotalReferrals(stats.total_referrals || 0);
+          }
+        }
+      } catch (err) {
+        console.error("Referral stats fetch failed:", err);
       }
     };
 
     fetchDashboard();
-  }, [dbUrl]);
+    fetchReferralStats();
+  }, [router, setUser]);
 
   const loadtransactions = async () => {
     if (!user?.id) return;
     try {  
-      const res = await fetch(
-        `${dbUrl}/get_transactions.php?user_id=${user.id}`, {
-          credentials: "include",
-        });
-      const data = await res.json();
+      const res = await userService.getTransactions(user.id);
 
-      if (data.success) {
-        const transactions = data.transactions;
+      if (res.success) {
+        // Normalize to a guaranteed array
+        const transactionsArray =
+          (Array.isArray(res?.data?.transactions) && res.data.transactions) ||
+          (Array.isArray(res?.data) && res.data) ||
+          (Array.isArray(res?.raw?.transactions) && res.raw.transactions) ||
+          (Array.isArray(res?.raw?.data) && res.raw.data) ||
+          [];
 
         // ✅ Calculate balance for all approved transactions
-        const bal = transactions.reduce((sum, tx) => {
-          if (tx.status.toLowerCase() === "approved") {
+        const bal = transactionsArray.reduce((sum, tx) => {
+          if ((tx.status || tx.transaction_status || "").toLowerCase() === "approved") {
             return sum + Number(tx.amount);
           }
           return sum;
@@ -85,7 +104,7 @@ const Dashboard = () => {
         setBalance(bal);
         console.log("✅ Balance:", bal);
       } else {
-        toast.error(data.message || "Failed to load transactions");
+        toast.error(res.error?.message || "Failed to load transactions");
       }
     } catch (error) {
       console.error(error);
@@ -100,11 +119,16 @@ const Dashboard = () => {
   }, [user?.id]);
   // Withdrawal data
   const [withdrawData, setWithdrawData] = useState({
-    username: user?.name || "Shezy",
-    email: user?.email || "shezy@example.com",
     bitcoinAddress: "",
     amount: "",
   });
+
+  // Sync bitcoin address from user profile when available
+  useEffect(() => {
+    if (user?.bitcoin_address) {
+      setWithdrawData(prev => ({ ...prev, bitcoinAddress: user.bitcoin_address }));
+    }
+  }, [user]);
 
   // Update fields
   const handleChange = (e) => {
@@ -120,20 +144,13 @@ const Dashboard = () => {
     }
 
     try {
-      const res = await fetch(`${dbUrl}/withdraw.php`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          bitcoinAddress: withdrawData.bitcoinAddress.trim(),
-          amount: parseFloat(withdrawData.amount),
-        }),
+      const data = await userService.withdraw({
+        bitcoin_address: withdrawData.bitcoinAddress.trim(),
+        amount: parseFloat(withdrawData.amount),
       });
 
-      const data = await res.json();
-
       if (data.success) {
-        toast.success(data.message);
+        toast.success(data.raw?.message || "Withdrawal request submitted successfully!");
         setWithdrawData((prev) => ({
           ...prev,
           bitcoinAddress: "",
@@ -141,7 +158,7 @@ const Dashboard = () => {
         }));
         await loadtransactions(); // reload balance
       } else {
-        toast.error(data.message || "Withdrawal failed");
+        toast.error(data.error?.message || data.raw?.message || "Withdrawal failed");
       }
     } catch (error) {
       console.error("Withdrawal error:", error);
@@ -151,6 +168,14 @@ const Dashboard = () => {
 if (!user) {
   return <div className="text-center py-20">Loading dashboard...</div>;
 }
+
+  const formatAmount = (val) => {
+    if (val == null || val === "") return "0";
+    const n = Number(val);
+    if (!isFinite(n)) return val;
+    if (Number.isInteger(n)) return n.toLocaleString();
+    return n.toFixed(8).replace(/\.?0+$/, "");
+  };
 
   return (
     <>
@@ -164,7 +189,7 @@ if (!user) {
               <div className="bg-primary p-3 rounded-full">
                 <MdMoney className="text-white text-xl" />
               </div>
-              <div className="text-primary ">${ user.balance}</div>
+              <div className="text-primary font-bold text-xl">${formatAmount(balance)}</div>
               <div>
                 <Button className="text-sm text-white">
                   Available Balance
@@ -177,8 +202,20 @@ if (!user) {
               <div className="bg-primary p-3 rounded-full">
                 <CgProfile className="text-white text-xl" />
               </div>
+              <div className="flex-1 overflow-hidden">
+                <p className="text-xs text-gray-500 mb-1">Your Referral Link</p>
+                <p className="text-sm font-medium truncate text-primary">
+                  {referralLink || "Loading..."}
+                </p>
+              </div>
               <div>
-                <Button className="text-sm text-white">Referral Link</Button>
+                <Button 
+                  onClick={copyReferralLink}
+                  className="text-sm text-white"
+                  disabled={!referralLink}
+                >
+                  Copy Link
+                </Button>
               </div>
             </div>
           </div>
@@ -206,24 +243,24 @@ if (!user) {
                     <div className="space-y-4">
                       {/* Username */}
                       <div>
-                        <Label htmlFor="username">Username *</Label>
+                        <Label htmlFor="username">Username</Label>
                         <Input
                           id="username"
-                          name="username"
-                          value={withdrawData.username}
+                          value={user?.username || ""}
                           disabled
+                          className="bg-gray-100"
                         />
                       </div>
 
                       {/* Email */}
                       <div>
-                        <Label htmlFor="email">Email *</Label>
+                        <Label htmlFor="email">Email</Label>
                         <Input
                           id="email"
-                          name="email"
                           type="email"
-                          value={withdrawData.email}
+                          value={user?.email || ""}
                           disabled
+                          className="bg-gray-100"
                         />
                       </div>
 

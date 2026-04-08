@@ -21,7 +21,7 @@ export default function PrivacyPolicyPage() {
       <main className="py-9 flex justify-center w-full bg-gray-50 px-4">
         <div className="w-full max-w-5xl bg-white rounded-2xl shadow-sm p-8 space-y-6 text-gray-700 leading-relaxed">
           <p>
-            <strong>CryptodeskGain</strong> respects your privacy and is
+            <strong>CryptoVestHub</strong> respects your privacy and is
             committed to protecting your personal data. This privacy policy aims
             to give you information on how we collect and process your personal
             data and how we look after it when you visit our website (regardless
@@ -50,16 +50,16 @@ export default function PrivacyPolicyPage() {
               1. WHO WE ARE
             </h2>
             <p>
-              CryptodeskGain is a company registered in the United States of
+              CryptoVestHub is a company registered in the United States of
               America for crypto, forex, and other types of trading.
-              CryptodeskGain Limited controls and is responsible for the data of
+              CryptoVestHub Limited controls and is responsible for the data of
               its Clients disclosed when registering for a trading account
-              and/or using services offered by the CryptodeskGain Limited Group
+              and/or using services offered by the CryptoVestHub Limited Group
               through this Website (desktop and mobile versions).
             </p>
             <p>
-              When we mention “CryptodeskGain”, “Company”, “we”, “us” or “our”,
-              we are referring to the relevant company in the CryptodeskGain
+              When we mention “CryptoVestHub”, “Company”, “we”, “us” or “our”,
+              we are referring to the relevant company in the CryptoVestHub
               Limited group responsible for collecting and/or processing your
               data when you use the Trading Platform. All companies within the
               group are committed to protecting your data through legal,

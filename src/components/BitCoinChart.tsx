@@ -13,6 +13,7 @@ import {
   ComposedChart,
   Bar,
 } from "recharts";
+import { formatUSD } from "@/lib/utils";
 
 type OHLCPoint = {
   date: string;
@@ -68,7 +69,7 @@ const BitcoinChart = () => {
         <div className="flex flex-col md:flex-row items-center justify-between mb-4">
           <div className="text-3xl font-bold text-primary">
             {chartData.length > 0
-              ? `$${chartData[chartData.length - 1].close.toLocaleString()}`
+              ? formatUSD(chartData[chartData.length - 1].close)
               : "--"}
             {chartData.length > 1 && (
               <span className="text-green-600 text-lg font-semibold ml-2">
@@ -90,7 +91,7 @@ const BitcoinChart = () => {
                   : "hover:bg-gray-100"
               }`}
             >
-              Log
+              Area
             </button>
             <button
               onClick={() => setMode("candlestick")}
@@ -122,9 +123,16 @@ const BitcoinChart = () => {
                 <XAxis dataKey="date" stroke="#374151" />
                 <YAxis
                   stroke="#374151"
-                  tickFormatter={(val) => `$${val.toLocaleString()}`}
+                  tickFormatter={(val) =>
+                    typeof val === "number" ? formatUSD(val) : String(val)
+                  }
                 />
-                <Tooltip />
+                <Tooltip
+                  formatter={(value: number) => [
+                    formatUSD(value),
+                    "Price",
+                  ]}
+                />
                 {/* Simulated candlestick with bars */}
                 <Bar dataKey="high" fill="#16a34a" barSize={6} />
                 <Bar dataKey="low" fill="#dc2626" barSize={6} />
@@ -136,11 +144,13 @@ const BitcoinChart = () => {
                 <XAxis dataKey="date" stroke="#374151" />
                 <YAxis
                   stroke="#374151"
-                  tickFormatter={(val) => `$${val.toLocaleString()}`}
+                  tickFormatter={(val) =>
+                    typeof val === "number" ? formatUSD(val) : String(val)
+                  }
                 />
                 <Tooltip
                   formatter={(val: number) => [
-                    `$${val.toLocaleString()}`,
+                    formatUSD(val),
                     "Price",
                   ]}
                 />

@@ -9,6 +9,7 @@ import Footer from "@/components/Footer";
 import Image from "next/image";
 import Link from "next/link";
 import { useAuth } from "@/Auth/AuthContext";
+import { userService } from "@/api/userService";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -18,7 +19,13 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
-  const { user, login, setUser } = useAuth();
+  const { user, login, setUser, initializing } = useAuth();
+
+  useEffect(() => {
+    if (!initializing && user && user.role !== "admin") {
+      router.replace("/dashboard");
+    }
+  }, [user, initializing, router]);
 
   const dbUrl = process.env.NEXT_PUBLIC_DB_URL;
   console.log("Database URL:", dbUrl);
@@ -61,35 +68,24 @@ export default function LoginPage() {
         password,
       };
 
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_DB_URL}/login.php`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(payload),
-          credentials: "include", // needed for PHP session
-        }
-      );
-
-      const data = await response.json();
-      console.log(data);
-      setUser(data.user)
-
-      if (response.ok && data.success) {
-        login(data);
+      const res = await userService.login({ email, password });
+      console.log(res);
+      if (res.success) {
+        const loggedInUser = res.data?.user || res.data;
+        setUser(loggedInUser);
+        login(loggedInUser);
         toast.success(" Logged in successfully, redirecting...");
         setTimeout(() => {
-          if (data.user.role === "admin") {
+          if (loggedInUser?.role === "admin") {
             router.push("/admin");
           } else {
             router.replace("/dashboard");
           }
         }, 100);
       } else {
-        toast.error(data.message || "Invalid email or password");
-        setError(data.message || "Login failed.");
+        const msg = res.error?.message || "Invalid email or password";
+        toast.error(msg);
+        setError(msg);
       }
     } catch (err) {
       console.error("Login error:", err);

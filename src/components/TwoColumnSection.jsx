@@ -10,6 +10,7 @@ import {
   AreaChart,
   Area,
 } from "recharts";
+import { formatUSD } from "@/lib/utils";
 
 const ranges = [
   { label: "1h", value: "1h" },
@@ -39,8 +40,8 @@ export default function TwoColumnSection() {
 
         const formatted = data.map((coin) => ({
           name: coin.name,
-          price: `$${coin.current_price.toLocaleString()}`,
-          marketCap: `$${coin.market_cap.toLocaleString()}`,
+          price: formatUSD(coin.current_price),
+          marketCap: formatUSD(coin.market_cap, 0, 0),
         }));
 
         setTableData(formatted);

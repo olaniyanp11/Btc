@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { CgArrowDown } from "react-icons/cg";
+import { formatUSD, formatPercent } from "@/lib/utils";
 
 type Coin = {
   id: string;
@@ -57,7 +58,7 @@ const HorizontalScroll = () => {
 
               {/* Coin Price + Change */}
               <div className="flex items-center space-x-2 text-sm">
-                <span>${coin.current_price.toLocaleString()}</span>
+                <span>{formatUSD(coin.current_price)}</span>
                 <span
                   className={`flex items-center ${
                     coin.price_change_24h >= 0
@@ -70,8 +71,8 @@ const HorizontalScroll = () => {
                       coin.price_change_24h >= 0 ? "rotate-180" : ""
                     } mr-1`}
                   />
-                  {coin.price_change_24h.toFixed(2)} (
-                  {coin.price_change_percentage_24h.toFixed(2)}%)
+                  {formatUSD(coin.price_change_24h)} (
+                  {formatPercent(coin.price_change_percentage_24h)})
                 </span>
               </div>
             </div>
